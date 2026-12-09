@@ -651,7 +651,7 @@
         <label class="form-label fw-semibold mb-1">⚡ 快速建立會員</label>
         <div class="d-flex gap-2 align-items-start">
           <textarea class="form-control font-monospace" id="nm_quick_input" rows="5"
-            placeholder="第一行：9188編號&#10;第二行：暱稱&#10;第三行：銀行帳號&#10;第四行：戶名&#10;第五行：電話" style="resize:vertical;font-size:13px;"></textarea>
+            placeholder="第一行：會員編號&#10;第二行：暱稱&#10;第三行：銀行帳號&#10;第四行：戶名&#10;第五行：電話" style="resize:vertical;font-size:13px;"></textarea>
           <button class="btn btn-warning fw-bold flex-shrink-0" type="button" onclick="quickFillMember()">帶入</button>
         </div>
       </div>
@@ -669,7 +669,7 @@
           <input type="text" class="form-control" id="nm_nickname" placeholder="" oninput="checkNmBlacklist()">
         </div>
         <div class="col-12 col-sm-6">
-          <label class="form-label fw-semibold">9188 編號</label>
+          <label class="form-label fw-semibold">會員編號</label>
           <div class="input-group">
             <input type="text" class="form-control" id="nm_9188" placeholder="">
             <button class="btn btn-outline-secondary btn-sm" type="button" onclick="genNoId()" title="自動產生無編號 ID">無編號</button>
@@ -718,7 +718,7 @@
   <div class="card p-4 mb-3">
     <h5 class="fw-bold mb-3"><i class="bi bi-search me-2"></i>客戶查詢 / 黑名單反查</h5>
     <div class="input-group">
-      <input type="text" class="form-control form-control-lg" id="searchInput" placeholder="暱稱、9188編號、姓名、電話、銀行帳號、身分證" autocomplete="off">
+      <input type="text" class="form-control form-control-lg" id="searchInput" placeholder="暱稱、會員編號、姓名、電話、銀行帳號、身分證" autocomplete="off">
       <button class="btn btn-outline-secondary px-3" type="button" onclick="clearSearch()" title="清除搜尋"><i class="bi bi-x-lg"></i></button>
       <button class="btn btn-pink px-4" onclick="doSearch()"><i class="bi bi-search"></i></button>
     </div>
@@ -820,7 +820,8 @@
     <div class="row g-2 mb-2">
       <div class="col-6 col-md-3">
         <label class="form-label fw-semibold small mb-1">暱稱</label>
-        <input type="text" class="form-control" id="db_nickname" placeholder="">
+        <input type="text" class="form-control" id="db_nickname" placeholder="暱稱或會員編號">
+        <div id="db_member_hint" class="small text-muted mt-1" style="display:none"></div>
       </div>
       <div class="col-6 col-md-3">
         <label class="form-label fw-semibold small mb-1">訂單編號</label>
@@ -1454,7 +1455,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body" style="font-size:14px">
-        <div class="text-muted small mb-2">由上往下判斷，符合哪一條就停在哪一類。以客戶資料的 9188 編號合併同一人所有暱稱計算。</div>
+        <div class="text-muted small mb-2">由上往下判斷，符合哪一條就停在哪一類。以客戶資料的會員編號合併同一人所有暱稱計算。</div>
         <div class="table-responsive">
         <table class="table table-sm table-bordered align-middle mb-3">
           <thead class="table-light"><tr><th style="white-space:nowrap">分類</th><th>條件</th><th style="white-space:nowrap">建議轉帳方式</th></tr></thead>
@@ -3150,7 +3151,7 @@ function renderCard(c, isBlack) {
     ${isBlack?`<div class="text-danger small mt-1 fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>${c.備註||""}</div>`:""}
     <hr class="my-2">
     <div class="small">
-      <div class="mb-1"><b>9188編號：</b>${c["9188編號"]||"—"}${copyBtn(c["9188編號"])}</div>
+      <div class="mb-1"><b>會員編號：</b>${c["9188編號"]||"—"}${copyBtn(c["9188編號"])}</div>
       <div class="mb-1"><b>銀行帳號：</b>${bankView}</div>
       <div class="mb-1"><b>戶名：</b>${c.戶名||"—"}</div>
       <div class="mb-1"><b>電話：</b>${phoneView}</div>
@@ -3166,7 +3167,7 @@ function renderCard(c, isBlack) {
       <button class="btn btn-sm btn-outline-secondary" onclick="toggleEdit('${cid}')">取消</button>
     </div>
     ${dynRows("暱稱","暱稱",c.暱稱,"")}
-    ${singleField("9188 編號","9188編號")}
+    ${singleField("會員編號","9188編號")}
     ${dynRows("電話","電話",c.電話,"")}
     ${singleField("身分證","身分證")}
     ${dynBankRows(c.銀行帳號)}
@@ -6123,6 +6124,7 @@ function _markDBRange(months) {
 function clearDBSearch() {
   _markDBRange(null);
   _dbClassToken++;
+  const _mh = document.getElementById('db_member_hint'); if(_mh){ _mh.style.display='none'; _mh.innerHTML=''; }
   const _cb = document.getElementById('db_class_box'); if(_cb) _cb.innerHTML = '';
   document.getElementById('db_nickname').value  = '';
   document.getElementById('db_order_no').value  = '';
@@ -6148,9 +6150,18 @@ async function searchDB() {
   const no9188=(document.getElementById('db_9188_no')?.value||'').replace(/[^0-9A-Za-z]/g,'');
   const dateFrom=document.getElementById('db_date_from')?.value;
   const dateTo=document.getElementById('db_date_to')?.value;
+  // 暱稱欄可輸入會員編號；對到會員時，改查該會員編號底下「所有暱稱」的交易
+  const mem = nickname ? _resolveMemberInput(nickname) : null;
+  const nickList = mem ? mem.nicks : null;
+  const hint = document.getElementById('db_member_hint');
+  if(hint){
+    if(mem){ hint.style.display=''; hint.innerHTML=`已合併會員編號 <b>${mem.id}</b> 的所有暱稱：${mem.nicks.join('、')}${mem.black?' <span class="badge bg-dark">黑名單</span>':''}`; }
+    else { hint.style.display='none'; hint.innerHTML=''; }
+  }
   const buildQ=()=>{
     let q=_supa.from('transactions').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}).order('id',{ascending:false});
-    if(nickname) q=q.ilike('nickname','%'+nickname+'%');
+    if(nickList) q=q.in('nickname',nickList);
+    else if(nickname) q=q.ilike('nickname','%'+nickname+'%');
     if(orderNo)  q=q.ilike('order_no','%'+orderNo+'%');
     if(cvsCode)  q=q.ilike('cvs_code','%'+cvsCode+'%');
     // 同時比對買方單號與賣方單號（賣方存成 A|B，部分比對即可找到）
@@ -6191,6 +6202,28 @@ let _dbClassToken = 0;
 
 function showDBClassRules() {
   bootstrap.Modal.getOrCreateInstance(document.getElementById('dbClassRuleModal')).show();
+}
+
+// 暱稱欄輸入 → 找會員：會員編號完全相符 > 暱稱完全相符 > 部分暱稱只對到一位會員
+function _resolveMemberInput(input) {
+  const v = String(input).trim(); if(!v) return null;
+  const lists = [[CUSTOMERS,false],[BLACKLIST,true]];
+  const pack = (m, black) => {
+    const nicks = [...new Set((m.暱稱||[]).filter(Boolean))];
+    return nicks.length ? { id: m['9188編號'], nicks, black } : null;
+  };
+  const vl = v.toLowerCase();
+  for(const [arr, black] of lists){
+    const m = arr.find(c => c['9188編號'] && c['9188編號'] !== '無' && String(c['9188編號']).toLowerCase() === vl);
+    if(m) return pack(m, black);
+  }
+  const ex = _findMemberByNick(v);
+  if(ex) return pack(ex.m, ex.black);
+  const hits = [];
+  lists.forEach(([arr, black]) => arr.forEach(c => {
+    if((c.暱稱||[]).some(n => n && n.toLowerCase().includes(vl))) hits.push([c, black]);
+  }));
+  return hits.length === 1 ? pack(hits[0][0], hits[0][1]) : null;
 }
 
 function _findMemberByNick(n) {
@@ -6311,7 +6344,7 @@ async function updateDBClass(dateFrom, dateTo) {
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <span class="badge ${badge}" style="font-size:17px">${cat}</span>
       <span class="fw-bold" style="font-size:18px">${g.nicks.join('、')}</span>
-      ${g.id ? `<span class="text-muted">9188：${g.id}</span>` : '<span class="text-muted small">客戶資料查無此暱稱</span>'}
+      ${g.id ? `<span class="text-muted">會員編號：${g.id}</span>` : '<span class="text-muted small">客戶資料查無此暱稱</span>'}
       ${g.black ? '<span class="badge bg-dark">黑名單</span>' : ''}
       <span class="text-muted ms-auto">${from} ～ ${to}・約 ${months} 個月${defaulted ? '・未填日期預設近兩個月' : ''}</span>
     </div>
