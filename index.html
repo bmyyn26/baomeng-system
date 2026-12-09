@@ -660,27 +660,27 @@
         <strong>黑名單警告！</strong> <span id="nm_blacklist_detail"></span>
       </div>
       <div class="row g-2">
-        <div class="col-12 col-sm-6">
+        <div class="col-12">
           <label class="form-label fw-semibold">新建日期</label>
           <input type="date" class="form-control" id="nm_date" readonly style="background:#f8f9fa">
         </div>
-        <div class="col-12 col-sm-6">
-          <label class="form-label fw-semibold">暱稱 <span class="text-danger">*</span></label>
-          <input type="text" class="form-control" id="nm_nickname" placeholder="" oninput="checkNmBlacklist()">
-        </div>
-        <div class="col-12 col-sm-6">
+        <div class="col-12">
           <label class="form-label fw-semibold">會員編號</label>
           <div class="input-group">
             <input type="text" class="form-control" id="nm_9188" placeholder="">
             <button class="btn btn-outline-secondary btn-sm" type="button" onclick="genNoId()" title="自動產生無編號 ID">無編號</button>
           </div>
         </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">暱稱 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="nm_nickname" placeholder="" oninput="checkNmBlacklist()">
+        </div>
         <div class="col-12 col-sm-6">
           <label class="form-label fw-semibold">銀行帳號</label>
           <input type="text" class="form-control" id="nm_bank" placeholder="">
         </div>
         <div class="col-12 col-sm-6">
-          <label class="form-label fw-semibold">銀行備註</label>
+          <label class="form-label fw-semibold">備註</label>
           <input type="text" class="form-control" id="nm_bank_note" placeholder="">
         </div>
         <div class="col-12 col-sm-6">
@@ -688,15 +688,19 @@
           <input type="text" class="form-control" id="nm_name" placeholder="">
         </div>
         <div class="col-12 col-sm-6">
-          <label class="form-label fw-semibold">身分證</label>
-          <input type="text" class="form-control" id="nm_id" placeholder="" oninput="checkNmBlacklist()">
+          <label class="form-label fw-semibold">備註</label>
+          <input type="text" class="form-control" id="nm_name_note" placeholder="">
         </div>
         <div class="col-12 col-sm-6">
           <label class="form-label fw-semibold">電話</label>
           <input type="text" class="form-control" id="nm_phone" placeholder="" oninput="checkNmBlacklist()">
         </div>
-        <div class="col-12">
+        <div class="col-12 col-sm-6">
           <label class="form-label fw-semibold">備註</label>
+          <input type="text" class="form-control" id="nm_phone_note" placeholder="">
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">其他備註</label>
           <input type="text" class="form-control" id="nm_note" placeholder="">
         </div>
       </div>
@@ -940,15 +944,13 @@
       </div>
 
       <!-- 9188 建檔 -->
-      <div class="fw-semibold small text-muted mb-2">9188 建檔匯出
-        <span class="text-muted" style="font-weight:400">（最多 20 天，首兩列說明列保留）</span>
-      </div>
+      <div class="fw-semibold small text-muted mb-2">9188 建檔匯出</div>
       <div class="d-flex gap-2 flex-wrap mb-2">
-        <button class="btn btn-success btn-sm fw-bold px-3" onclick="export9188('sell')">
-          <i class="bi bi-file-earmark-arrow-down me-1"></i>賣方建檔
-        </button>
         <button class="btn btn-primary btn-sm fw-bold px-3" onclick="export9188('buy')">
           <i class="bi bi-file-earmark-arrow-down me-1"></i>買方建檔
+        </button>
+        <button class="btn btn-success btn-sm fw-bold px-3" onclick="export9188('sell')">
+          <i class="bi bi-file-earmark-arrow-down me-1"></i>賣方建檔
         </button>
       </div>
       <div id="exp9188_msg" class="mt-1 small"></div>
@@ -3372,7 +3374,7 @@ function genNoId() {
 function checkNmBlacklist() {
   const nickname = (document.getElementById("nm_nickname").value||"").trim();
   const phone    = (document.getElementById("nm_phone").value||"").trim();
-  const idNum    = (document.getElementById("nm_id").value||"").trim();
+  const idNum    = (document.getElementById("nm_id")?.value||"").trim();
   const warnEl   = document.getElementById("nm_blacklist_warning");
   const detailEl = document.getElementById("nm_blacklist_detail");
 
@@ -3407,14 +3409,19 @@ function submitNewMember(addToBlacklist) {
     '9188編號': document.getElementById("nm_9188").value.trim() || '無',
     暱稱: [nickname],
     電話: [document.getElementById("nm_phone").value.trim()].filter(Boolean),
-    身分證: document.getElementById("nm_id").value.trim(),
+    身分證: (document.getElementById("nm_id")?.value||"").trim(),
     銀行帳號: (() => {
       const a = document.getElementById("nm_bank")?.value.trim();
       const n = document.getElementById("nm_bank_note")?.value.trim();
       return a ? [{帳號:a, 備註:n||''}] : [];
     })(),
     戶名: document.getElementById("nm_name")?.value.trim()||'',
-    備註: document.getElementById("nm_note").value.trim(),
+    // 戶名、電話的備註沒有獨立欄位，併入備註：其他備註／戶名備註：…／電話備註：…
+    備註: [
+      document.getElementById("nm_note").value.trim(),
+      (v => v ? `戶名備註：${v}` : '')((document.getElementById("nm_name_note")?.value||"").trim()),
+      (v => v ? `電話備註：${v}` : '')((document.getElementById("nm_phone_note")?.value||"").trim())
+    ].filter(Boolean).join('／'),
     備註2:'', 新建日期: document.getElementById("nm_date").value
   };
 
@@ -3428,7 +3435,7 @@ function submitNewMember(addToBlacklist) {
     showMsg(resultEl, true, `✅ 會員「${nickname}」建立成功！`);
   }
 
-  ["nm_nickname","nm_9188","nm_phone","nm_id","nm_bank","nm_bank_note","nm_name","nm_note"].forEach(id => {
+  ["nm_nickname","nm_9188","nm_phone","nm_phone_note","nm_bank","nm_bank_note","nm_name","nm_name_note","nm_note"].forEach(id => {
     const el = document.getElementById(id);
     if(el) el.value = "";
   });
@@ -4860,9 +4867,15 @@ function renderBankDetail() {
   if(currentBankFilter !== "全部") rows = rows.filter(r=>r.bank===currentBankFilter);
   if(dateFrom) rows = rows.filter(r=>r.date >= dateFrom);
   if(dateTo)   rows = rows.filter(r=>r.date <= dateTo);
+  // 同一時間的銀行互轉：不論排序方向，一律「支出」在前、「收入」在後
+  const _xferTie = (a,b) => {
+    const isX = r => r.isOther && String(r.label||'').includes('→');
+    if(!isX(a) || !isX(b)) return 0;
+    return ((b.outAmt||0) > 0) - ((a.outAmt||0) > 0);
+  };
   rows.sort((a,b) => {
     const cmp = (a.date||'').localeCompare(b.date||'') || (a.time||'').localeCompare(b.time||'');
-    return _bankTimeSortAsc ? cmp : -cmp;
+    return cmp ? (_bankTimeSortAsc ? cmp : -cmp) : _xferTie(a,b);
   });
   if(!rows.length) {
     tbody.innerHTML = "<tr><td colspan='10' class='text-center text-muted py-4'>尚無銀行異動紀錄</td></tr>";
@@ -4870,7 +4883,7 @@ function renderBankDetail() {
   }
   // 固定用舊→新順序計算累積餘額，再依顯示排序重排
   const chronRows = [...rows].sort((a,b) =>
-    (a.date||'').localeCompare(b.date||'') || (a.time||'').localeCompare(b.time||'')
+    (a.date||'').localeCompare(b.date||'') || (a.time||'').localeCompare(b.time||'') || _xferTie(a,b)
   );
   const runBal = {};
   const _startBal = _bankInitOverride || BANK_INIT;
@@ -4884,7 +4897,7 @@ function renderBankDetail() {
   // 依使用者選擇的顯示順序排列
   rowsWithBal.sort((a,b) => {
     const cmp = (a.date||'').localeCompare(b.date||'') || (a.time||'').localeCompare(b.time||'');
-    return _bankTimeSortAsc ? cmp : -cmp;
+    return cmp ? (_bankTimeSortAsc ? cmp : -cmp) : _xferTie(a,b);
   });
   tbody.innerHTML = rowsWithBal.map(r => {
     const bal = r._bal;
@@ -6596,7 +6609,7 @@ function _setNmSearchDone(val) {
 
 // 清除新增會員表單
 function clearNewMemberForm() {
-  const ids = ['nm_quick_input','nm_9188','nm_nickname','nm_bank','nm_bank_note','nm_name','nm_phone','nm_id','nm_note'];
+  const ids = ['nm_quick_input','nm_9188','nm_nickname','nm_bank','nm_bank_note','nm_name','nm_name_note','nm_phone','nm_phone_note','nm_note'];
   ids.forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
   const warn = document.getElementById('nm_blacklist_warning');
   if(warn) warn.classList.add('d-none');
