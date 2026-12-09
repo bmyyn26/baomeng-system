@@ -6121,6 +6121,12 @@ function _markDBRange(months) {
 ['db_date_from','db_date_to'].forEach(id =>
   document.getElementById(id)?.addEventListener('input', () => _markDBRange(null)));
 
+// 數字欄位：游標停在欄位上時滾動滑鼠滾輪，不要增減數字（改成讓頁面正常捲動）
+document.addEventListener('wheel', e => {
+  const t = e.target;
+  if (t && t.tagName === 'INPUT' && t.type === 'number' && document.activeElement === t) t.blur();
+}, { passive: true });
+
 function clearDBSearch() {
   _markDBRange(null);
   _dbClassToken++;
