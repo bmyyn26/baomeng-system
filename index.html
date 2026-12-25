@@ -2604,7 +2604,7 @@ async function export9188(type) {
       "非必填\n輸入為3碼銀行代碼-帳號 除了分隔線外都是數字",
       "必填\n商家自訂的銀行帳戶"
     ];
-    const buyData = data.filter(r => r.bank === "合庫" || r.bank === "玉山");
+    const buyData = data.filter(r => r.bank === "合庫"); // 玉山、超商等不匯出
     const headerRow = ["買方自訂單號(虛擬帳號)","會員暱稱","交易金額","商品編號","手機","客戶銀行帳號","商店收款銀行"];
     const dataRows = buyData.map(r => {
       return [r.order_no||"", r.nickname||"", r.amount||0, 7419, "", r.bank_account||"", r.bank||""];
@@ -2613,11 +2613,19 @@ async function export9188(type) {
     fileName = `9188買方_${fromVal}_${toVal}.xls`;
   }
 
+  // 實際寫入檔案的筆數（扣除說明列、標題列）
+  const outCount  = wsData.length - 2;
+  const skipCount = data.length - outCount;
+  if (outCount === 0) {
+    msgEl.innerHTML = `<span class="text-warning">${fromVal} ~ ${toVal} 沒有合庫的${label}資料，未產生檔案（其他銀行 ${skipCount} 筆）</span>`; return;
+  }
+
   const ws = XLSX.utils.aoa_to_sheet(wsData);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "工作表1");
   XLSX.writeFile(wb, fileName, { bookType: "biff8" });
-  msgEl.innerHTML = `<span class="text-success">✅ 匯出完成：${data.length} 筆${label}資料（${fromVal} ~ ${toVal}）</span>`;
+  const skipText = skipCount > 0 ? `，已排除非合庫 ${skipCount} 筆` : "";
+  msgEl.innerHTML = `<span class="text-success">✅ 匯出完成：${outCount} 筆${label}資料（${fromVal} ~ ${toVal}）${skipText}</span>`;
 }
 
 // ── 寄放區：匯出轉帳 XLS（賣方範本格式）────────────────────────────────
@@ -5190,6 +5198,14 @@ function selectBtBank(side, btn) {
   btn.classList.remove('btn-outline-secondary'); btn.classList.add('btn-warning');
 }
 
+function _minusOneMinute(t) {
+  const m = String(t||'').match(/^(\d{1,2}):(\d{2})/);
+  if(!m) return t;
+  const mins = parseInt(m[1])*60 + parseInt(m[2]);
+  if(mins === 0) return t;
+  return String(Math.floor((mins-1)/60)).padStart(2,'0') + ':' + String((mins-1)%60).padStart(2,'0');
+}
+
 async function submitBankTransfer() {
   const fromBtn = document.querySelector('.bt-from-btn.btn-warning');
   const toBtn   = document.querySelector('.bt-to-btn.btn-warning');
@@ -5202,6 +5218,8 @@ async function submitBankTransfer() {
   if(!amount || amount <= 0) { alert('請填寫金額'); return; }
   const fee     = parseInt(document.getElementById('bt_fee').value) || 0;
   const timeStr = document.getElementById('bt_time').value;
+  // 收入用建立時間，支出早 1 分鐘；00:00 不往前推，避免跨到前一天影響結帳
+  const outTime = _minusOneMinute(timeStr);
   const today   = _fmtDate(new Date());
   const desc    = `${fromBank}→${toBank}`;
   const noteOut = fee > 0 ? `${desc}／手續費${fee}元` : desc;
@@ -5210,7 +5228,7 @@ async function submitBankTransfer() {
   const { data: outData, error: outErr } = await _supa.from('transactions').insert({
     date: today, label: '其他支出', nickname: desc,
     amount, diamonds: 0, bank: fromBank,
-    note: noteOut, transaction_time: timeStr
+    note: noteOut, transaction_time: outTime
   }).select();
   if(outErr) { alert('轉出新增失敗：' + outErr.message); return; }
 
@@ -5222,7 +5240,7 @@ async function submitBankTransfer() {
   }).select();
   if(inErr) { alert('轉入新增失敗：' + inErr.message); return; }
 
-  BANK_OTHER_LOGS.push({ id:outData[0].id, _dbId:outData[0].id, dir:'out', bank:fromBank, amount, note:noteOut, date:today, time:timeStr });
+  BANK_OTHER_LOGS.push({ id:outData[0].id, _dbId:outData[0].id, dir:'out', bank:fromBank, amount, note:noteOut, date:today, time:outTime });
   BANK_OTHER_LOGS.push({ id:inData[0].id,  _dbId:inData[0].id,  dir:'in',  bank:toBank,   amount, note:desc,    date:today, time:timeStr });
   document.getElementById('bankTransferOverlay')?.remove();
   _refreshBankPage();
