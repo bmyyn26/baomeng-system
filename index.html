@@ -2624,8 +2624,7 @@ async function export9188(type) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "工作表1");
   XLSX.writeFile(wb, fileName, { bookType: "biff8" });
-  const skipText = skipCount > 0 ? `，已排除非合庫 ${skipCount} 筆` : "";
-  msgEl.innerHTML = `<span class="text-success">✅ 匯出完成：${outCount} 筆${label}資料（${fromVal} ~ ${toVal}）${skipText}</span>`;
+  msgEl.innerHTML = `<span class="text-success">✅ 已匯出合庫 ${outCount} 筆</span>`;
 }
 
 // ── 寄放區：匯出轉帳 XLS（賣方範本格式）────────────────────────────────
